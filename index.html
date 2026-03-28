@@ -21,31 +21,19 @@ h2{font-size:1.2rem;margin:24px 0 12px;color:#333}
 input[type=text]{width:100%;max-width:400px;padding:12px 14px;border:1px solid #ccc;border-radius:6px;font-size:1rem}
 button.primary{background:#2979ff;color:#fff;border:none;padding:14px 28px;border-radius:6px;font-size:1rem;cursor:pointer;margin:8px 8px 8px 0;-webkit-tap-highlight-color:transparent}
 button.primary:hover{background:#1565c0}
-button.secondary{background:#f5f5f5;color:#333;border:1px solid #ccc;padding:10px 20px;border-radius:6px;font-size:0.85rem;cursor:pointer;margin:4px}
-button.secondary:hover{background:#eee}
+button.primary:disabled{background:#ccc;cursor:not-allowed}
 .phase-indicator{display:inline-block;padding:4px 12px;border-radius:12px;font-size:0.8rem;font-weight:600;margin-bottom:12px}
 .phase-1-tag{background:#e3f0ff;color:#1565c0}
 .phase-2-tag{background:#e8f5e9;color:#2e7d32}
 .hidden{display:none}
 .results-section{margin-top:32px}
-.chart-container{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;margin:20px 0}
-table{width:100%;border-collapse:collapse;margin:16px 0;font-size:0.9rem}
-th,td{padding:8px 12px;text-align:left;border-bottom:1px solid #e0e0e0}
-th{background:#f5f5f5;font-weight:600}
-.fit-good{color:#2e7d32;font-weight:600}
-.fit-warn{color:#e65100;font-weight:600}
-.fit-bad{color:#c62828;font-weight:600}
-.pattern-box{background:#f0f4ff;border-left:4px solid #2979ff;padding:16px;border-radius:0 8px 8px 0;margin:16px 0}
-.pattern-name{font-size:1.3rem;font-weight:700;color:#1565c0}
-.eu-box{background:#fff8e1;border-left:4px solid #ffa000;padding:12px 16px;border-radius:0 8px 8px 0;margin:12px 0}
-.copy-btns{margin:16px 0;display:flex;flex-wrap:wrap;gap:8px}
 .progress-bar{height:4px;background:#e0e0e0;border-radius:2px;margin:12px 0}
 .progress-fill{height:100%;border-radius:2px;transition:width 0.3s}
 .progress-fill.phase1{background:#2979ff;width:50%}
 .progress-fill.phase2{background:#43a047;width:100%}
-.sent-confirmation{background:#e8f5e9;border:1px solid #43a047;border-radius:8px;padding:20px;text-align:center;margin:20px 0}
-.sent-confirmation h3{color:#2e7d32;margin-bottom:8px}
-.sending{opacity:0.6;pointer-events:none}
+.sent-confirmation{background:#e8f5e9;border:1px solid #43a047;border-radius:8px;padding:30px;text-align:center;margin:20px 0}
+.sent-confirmation h2{color:#2e7d32;margin-bottom:12px;font-size:1.4rem}
+.sent-confirmation p{color:#555;font-size:1rem}
 </style>
 </head>
 <body>
@@ -71,7 +59,7 @@ th{background:#f5f5f5;font-weight:600}
 <div id="phaseSection">
   <div class="card">
     <div id="phaseTag" class="phase-indicator phase-1-tag">Phase 1 of 2</div>
-    <h2 id="phaseTitle">Select every word that describes who you naturally are</h2>
+    <h2 id="phaseTitle">Select the words that MOST describe who you naturally are</h2>
     <p class="instructions" id="phaseInstructions">Choose all words that genuinely describe your natural tendencies, instincts, and default behaviors — not what your job requires.</p>
     <div class="progress-bar"><div id="progressFill" class="progress-fill phase1"></div></div>
     <div class="word-grid" id="wordGrid"></div>
@@ -86,31 +74,92 @@ th{background:#f5f5f5;font-weight:600}
 
 <div id="generateSection" class="hidden">
   <div class="card">
-    <p style="font-size:0.95rem;color:#555">Both phases complete. Click below to generate and send your profile.</p>
-    <button class="primary" onclick="generateAndSend()">Submit Assessment</button>
+    <p style="font-size:0.95rem;color:#555">Both phases complete. Click below to submit your assessment.</p>
+    <button class="primary" id="submitBtn" onclick="generateAndSend()">Submit Assessment</button>
   </div>
 </div>
 
 <div id="resultsSection" class="results-section hidden"></div>
 
 <script>
+const MIN_WORDS = 10;
+
+// === WORD LIST v2: rebalanced weights ===
+// B words get weight 2 for strong social indicators, 1 for mild
+// D words reduced: removed universally-attractive ones, kept true conformity markers
+// Added stronger social discriminators (Talkative, Outgoing, Gregarious, Warm)
+// Removed: Neat, Accurate, Organized (too universally selected)
+// Replaced with: Talkative, Outgoing, Gregarious, Warm
 const WORDS = [
-  ["Social",{B:1}],["Reflective",{B:-1,I:1}],["Engaging",{B:1}],["Neat",{D:1}],
-  ["Unwavering",{C:1}],["Firm",{A:1}],["Patient",{C:1}],["Understanding",{B:1,C:1}],
-  ["Responsive",{C:-1}],["Reasonable",{L:1}],["Bold",{A:1,D:-1}],["Careful",{D:1,I:-1}],
-  ["Content",{C:1}],["Traditional",{I:-1}],["Aware",{L:1}],["Persistent",{A:1}],
-  ["Charismatic",{B:1}],["Relentless",{A:1}],["Realistic",{L:1}],["Convincing",{B:1}],
-  ["Captivating",{B:1,I:1}],["Dominant",{A:1,D:-1}],["Polished",{B:1}],["Rational",{L:1}],
-  ["Analytical",{L:1}],["Caring",{B:1}],["Competitive",{A:1}],["Satisfied",{C:1}],
-  ["Formal",{D:1}],["Organized",{D:1}],["Exciting",{B:1}],["Loyal",{C:1}],
-  ["Lively",{B:1}],["Steady",{C:1}],["Alert",{C:-1}],["Logical",{L:1}],
-  ["Humble",{A:-1}],["Commanding",{A:1}],["Outstanding",{I:1}],["Serious",{B:-1}],
-  ["Sympathetic",{B:1}],["Determined",{A:1}],["Assertive",{A:1}],["Precise",{D:1}],
-  ["Cooperative",{A:-1,B:1}],["Disciplined",{D:1}],["Committed",{D:1,C:1}],["Sincere",{B:1}],
-  ["Pleasant",{A:-1}],["Accurate",{D:1}],["Nice",{B:1}],["Observant",{L:1,B:-1}],
-  ["Powerful",{A:1}],["Appealing",{B:1}],["Consistent",{C:1}],["Eager",{C:-1}],
-  ["Stable",{C:1}],["Calm",{C:1}],["Courageous",{A:1}],["Influential",{A:1,B:1}],
-  ["Thoughtful",{L:1}],["Agreeable",{A:-1}],["Composed",{C:1}],["Creative",{I:1}]
+  ["Social",       {B:2}],
+  ["Reflective",   {B:-1, I:1}],
+  ["Engaging",     {B:2}],
+  ["Talkative",    {B:2}],
+  ["Unwavering",   {C:1}],
+  ["Firm",         {A:1}],
+  ["Patient",      {C:1}],
+  ["Understanding",{B:1, C:1}],
+  ["Responsive",   {C:-1}],
+  ["Reasonable",   {L:1}],
+  ["Bold",         {A:1, D:-1}],
+  ["Careful",      {D:1, I:-1}],
+
+  ["Content",      {C:1}],
+  ["Traditional",  {I:-1}],
+  ["Aware",        {L:1}],
+  ["Persistent",   {A:1}],
+  ["Charismatic",  {B:2}],
+  ["Relentless",   {A:1}],
+  ["Realistic",    {L:1}],
+  ["Convincing",   {B:1}],
+  ["Captivating",  {B:1, I:1}],
+  ["Dominant",     {A:1, D:-1}],
+  ["Outgoing",     {B:2}],
+  ["Rational",     {L:1}],
+
+  ["Analytical",   {L:1}],
+  ["Caring",       {B:1}],
+  ["Competitive",  {A:1}],
+  ["Satisfied",    {C:1}],
+  ["Formal",       {D:1}],
+  ["Warm",         {B:2}],
+  ["Exciting",     {B:1}],
+  ["Loyal",        {C:1}],
+  ["Lively",       {B:2}],
+  ["Steady",       {C:1}],
+  ["Alert",        {C:-1}],
+  ["Logical",      {L:1}],
+
+  ["Humble",       {A:-1}],
+  ["Commanding",   {A:1}],
+  ["Outstanding",  {I:1}],
+  ["Serious",      {B:-1}],
+  ["Sympathetic",  {B:1}],
+  ["Determined",   {A:1}],
+  ["Assertive",    {A:1}],
+  ["Precise",      {D:1}],
+  ["Cooperative",  {A:-1, B:1}],
+  ["Disciplined",  {D:1}],
+  ["Committed",    {D:1, C:1}],
+  ["Sincere",      {B:1}],
+
+  ["Pleasant",     {A:-1}],
+  ["Enthusiastic", {B:2}],
+  ["Nice",         {B:1}],
+  ["Observant",    {L:1, B:-1}],
+  ["Powerful",     {A:1}],
+  ["Appealing",    {B:1}],
+  ["Consistent",   {C:1}],
+  ["Eager",        {C:-1}],
+
+  ["Stable",       {C:1}],
+  ["Calm",         {C:1}],
+  ["Courageous",   {A:1}],
+  ["Influential",  {A:1, B:1}],
+  ["Thoughtful",   {L:1}],
+  ["Agreeable",    {A:-1}],
+  ["Composed",     {C:1}],
+  ["Creative",     {I:1}]
 ];
 
 const TRAITS = ['A','B','C','D','L','I'];
@@ -134,20 +183,22 @@ function renderGrid() {
   const cls = phase===1 ? 'selected-natural' : 'selected-adapted';
   WORDS.forEach(([word],i) => {
     const btn = document.createElement('div');
-    btn.className = 'word-btn' + (sel.has(i) ? ' '+cls : '');
+    const isSelected = sel.has(i);
+    btn.className = 'word-btn' + (isSelected ? ' '+cls : '');
     btn.textContent = word;
-    btn.onclick = () => { if(sel.has(i)) sel.delete(i); else sel.add(i); renderGrid(); };
+    btn.onclick = () => { if(isSelected) sel.delete(i); else sel.add(i); renderGrid(); };
     grid.appendChild(btn);
   });
+
   document.getElementById('selectedCount').textContent = sel.size + ' selected';
 }
 
 function nextPhase() {
-  if(naturalSelections.size < 5){alert('Please select at least 5 words.');return;}
+  if(naturalSelections.size < MIN_WORDS){alert(`Please select at least ${MIN_WORDS} words.`);return;}
   phase = 2;
   document.getElementById('phaseTag').className = 'phase-indicator phase-2-tag';
   document.getElementById('phaseTag').textContent = 'Phase 2 of 2';
-  document.getElementById('phaseTitle').textContent = 'Select every word that describes how your current role requires you to behave';
+  document.getElementById('phaseTitle').textContent = 'Select the words that MOST describe how your current role requires you to behave';
   document.getElementById('phaseInstructions').textContent = 'Choose all words that describe the behaviors your job demands — even if they differ from your natural tendencies.';
   document.getElementById('progressFill').className = 'progress-fill phase2';
   document.getElementById('nextBtn').textContent = 'Finish';
@@ -157,7 +208,7 @@ function nextPhase() {
 }
 
 function finishPhases() {
-  if(adaptedSelections.size < 5){alert('Please select at least 5 words.');return;}
+  if(adaptedSelections.size < MIN_WORDS){alert(`Please select at least ${MIN_WORDS} words.`);return;}
   document.getElementById('phaseSection').classList.add('hidden');
   document.getElementById('generateSection').classList.remove('hidden');
   window.scrollTo({top:0,behavior:'smooth'});
@@ -181,28 +232,20 @@ function computeScores(selections) {
 
 function classifyPattern(s) {
   const hi=v=>v>=7, lo=v=>v<4, mid=v=>v>=4.5&&v<=6.5, midHi=v=>v>=5;
-  if(hi(s.A)&&hi(s.I)&&lo(s.B)) return {name:'Maverick',desc:'Independent visionary. Drives bold ideas without needing social validation.'};
-  if(hi(s.A)&&hi(s.L)&&hi(s.I)) return {name:'Strategist',desc:'Analytical leader. Combines dominance, data thinking, and creative vision.'};
-  if(hi(s.A)&&hi(s.B)) return {name:'Persuader',desc:'Dominant influencer. Combines assertiveness with social magnetism.'};
-  if(hi(s.B)&&lo(s.C)&&midHi(s.A)) return {name:'Rainmaker',desc:'Fast-paced relationship builder. Thrives on networking and urgency.'};
-  if(hi(s.B)&&hi(s.C)&&lo(s.A)) return {name:'Facilitator',desc:'Patient collaborator. Builds harmony through relationships and consistency.'};
-  if(hi(s.L)&&hi(s.D)&&lo(s.B)) return {name:'Scholar',desc:'Precise analyst. Deep focus on data, detail, and accuracy.'};
-  if(hi(s.I)&&hi(s.L)) return {name:'Architect',desc:'Systems thinker. Combines analytical rigor with creative vision.'};
-  if(hi(s.A)&&lo(s.B)&&midHi(s.I)) return {name:'Individualist',desc:'Independent thinker. Strong will + creative instincts.'};
-  if(hi(s.A)&&lo(s.C)) return {name:'Trailblazer',desc:'Urgent driver. Combines dominance with speed.'};
-  if(hi(s.C)&&hi(s.D)&&lo(s.A)) return {name:'Operator',desc:'Reliable executor. Thrives in structured, predictable environments.'};
-  if(hi(s.D)&&hi(s.C)) return {name:'Guardian',desc:'Structured stabilizer. Values order, consistency, and thoroughness.'};
-  if(hi(s.D)&&hi(s.L)) return {name:'Craftsperson',desc:'Technical perfectionist. Combines precision with analytical thinking.'};
-  if(mid(s.B)&&hi(s.C)&&mid(s.D)) return {name:'Diplomat',desc:'Balanced mediator. Bridges people and process with patience.'};
-  return {name:'Generalist',desc:'Balanced profile. Versatile and adaptable.'};
-}
-
-function getEUInterpretation(eu) {
-  if(eu>=30) return 'Very high energy output.';
-  if(eu>=24) return 'High energy. Typical of leadership roles.';
-  if(eu>=18) return 'Moderate energy. Balanced engagement.';
-  if(eu>=12) return 'Below average energy. Prefers lower-intensity environments.';
-  return 'Low energy output. Needs calm, predictable role.';
+  if(hi(s.A)&&hi(s.I)&&lo(s.B)) return 'Maverick';
+  if(hi(s.A)&&hi(s.L)&&hi(s.I)) return 'Strategist';
+  if(hi(s.A)&&hi(s.B)) return 'Persuader';
+  if(hi(s.B)&&lo(s.C)&&midHi(s.A)) return 'Rainmaker';
+  if(hi(s.B)&&hi(s.C)&&lo(s.A)) return 'Facilitator';
+  if(hi(s.L)&&hi(s.D)&&lo(s.B)) return 'Scholar';
+  if(hi(s.I)&&hi(s.L)) return 'Architect';
+  if(hi(s.A)&&lo(s.B)&&midHi(s.I)) return 'Individualist';
+  if(hi(s.A)&&lo(s.C)) return 'Trailblazer';
+  if(hi(s.C)&&hi(s.D)&&lo(s.A)) return 'Operator';
+  if(hi(s.D)&&hi(s.C)) return 'Guardian';
+  if(hi(s.D)&&hi(s.L)) return 'Craftsperson';
+  if(mid(s.B)&&hi(s.C)&&mid(s.D)) return 'Diplomat';
+  return 'Generalist';
 }
 
 function getGapInterpretation(nat,adap) {
@@ -212,34 +255,13 @@ function getGapInterpretation(nat,adap) {
   return 'Significant gap';
 }
 
-function drawChart(scores,title,color) {
-  const w=360,h=270,ml=90,mr=55,mt=36,mb=30;
-  const cw=w-ml-mr,ch=h-mt-mb;
-  const rowH=ch/(TRAITS.length-1);
-  let svg=`<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">`;
-  svg+=`<text x="${w/2}" y="20" text-anchor="middle" font-size="13" font-weight="600" fill="#333">${title}</text>`;
-  svg+=`<rect x="${ml}" y="${mt}" width="${cw}" height="${ch}" fill="#fafafa" stroke="#e0e0e0" rx="4"/>`;
-  for(let i=0;i<=10;i+=2){
-    const x=ml+(i/10)*cw;
-    svg+=`<line x1="${x}" y1="${mt}" x2="${x}" y2="${mt+ch}" stroke="#e0e0e0" stroke-width="0.5"/>`;
-    svg+=`<text x="${x}" y="${mt+ch+16}" text-anchor="middle" font-size="10" fill="#999">${i}</text>`;
-  }
-  const midX=ml+0.5*cw;
-  svg+=`<line x1="${midX}" y1="${mt}" x2="${midX}" y2="${mt+ch}" stroke="#e53935" stroke-width="1.5" stroke-dasharray="5,4"/>`;
-  const pts=TRAITS.map((t,i)=>({x:ml+(scores[t]/10)*cw,y:mt+i*rowH,t,s:scores[t]}));
-  svg+=`<polyline points="${pts.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;
-  pts.forEach(p=>{
-    svg+=`<circle cx="${p.x}" cy="${p.y}" r="5" fill="${color}" stroke="#fff" stroke-width="2"/>`;
-    svg+=`<text x="${ml-8}" y="${p.y+4}" text-anchor="end" font-size="12" font-weight="500" fill="#333">${TRAIT_LABELS[p.t]}</text>`;
-    svg+=`<text x="${p.x+10}" y="${p.y+4}" font-size="11" font-weight="600" fill="${color}">${p.s.toFixed(1)}</text>`;
-  });
-  svg+='</svg>';
-  return svg;
-}
-
 function generateAndSend() {
   const name = document.getElementById('candidateName').value.trim();
   if(!name){alert('Please enter your name.');return;}
+
+  // Disable button to prevent double submit
+  document.getElementById('submitBtn').disabled = true;
+  document.getElementById('submitBtn').textContent = 'Submitting...';
 
   const natural = computeScores(naturalSelections);
   const adapted = computeScores(adaptedSelections);
@@ -249,35 +271,39 @@ function generateAndSend() {
   const adaptedWords = [...adaptedSelections].map(i=>WORDS[i][0]);
 
   const resultData = {
+    version: 'v2',
     timestamp: new Date().toISOString(),
     name, natural, adapted, eu,
-    pattern: pattern.name,
-    naturalWords, adaptedWords
+    pattern,
+    naturalWords, adaptedWords,
+    naturalCount: naturalSelections.size,
+    adaptedCount: adaptedSelections.size
   };
 
-  // Build text results
-  let textResults = `UB Behavioral Assessment - ${name}\n`;
+  // Build text results (sent to Matteo only)
+  let textResults = `UB Behavioral Assessment v2 - ${name}\n`;
   textResults += `Date: ${resultData.timestamp.slice(0,10)}\n`;
-  textResults += `Pattern: ${pattern.name}\n`;
-  textResults += `EU: ${eu}\n\n`;
+  textResults += `Pattern: ${pattern}\n`;
+  textResults += `EU: ${eu}\n`;
+  textResults += `Words selected: ${naturalSelections.size} natural, ${adaptedSelections.size} adapted\n\n`;
   textResults += `Trait | Natural | Adapted | Gap\n------|---------|---------|----\n`;
   TRAITS.forEach(t => {
     textResults += `${TRAIT_LABELS[t]} (${t}) | ${natural[t].toFixed(1)} | ${adapted[t].toFixed(1)} | ${Math.abs(natural[t]-adapted[t]).toFixed(1)}\n`;
   });
   textResults += `\nNatural words: ${naturalWords.join(', ')}\n`;
   textResults += `Adapted words: ${adaptedWords.join(', ')}\n`;
+  textResults += `\nJSON:\n${JSON.stringify(resultData, null, 2)}`;
 
-  // Send via formsubmit.co (no signup needed, sends to Matteo's email)
+  // Send via formsubmit.co
   const formData = new FormData();
   formData.append('name', name);
-  formData.append('_subject', `UB Assessment Results: ${name} — ${pattern.name}`);
+  formData.append('_subject', `UB Assessment v2: ${name} — ${pattern}`);
   formData.append('results', textResults);
-  formData.append('json_data', JSON.stringify(resultData, null, 2));
   formData.append('_captcha', 'false');
   formData.append('_template', 'table');
 
-  // Show results immediately
-  showResults(name, natural, adapted, eu, pattern, naturalWords, adaptedWords, resultData);
+  // Show thank you immediately (NO results shown)
+  showThankYou(name);
 
   // Send email in background
   fetch('https://formsubmit.co/ajax/matteo@tweetybeauty.com', {
@@ -285,7 +311,7 @@ function generateAndSend() {
     body: formData
   }).then(r => r.json()).then(data => {
     if(data.success) {
-      document.getElementById('sendStatus').innerHTML = '<div class="sent-confirmation"><h3>Results sent successfully</h3><p>Matteo will receive your results by email.</p></div>';
+      document.getElementById('sendStatus').innerHTML = '<p style="color:#2e7d32;font-weight:600;margin-top:12px">Your responses have been submitted successfully.</p>';
     } else {
       showFallback(textResults);
     }
@@ -300,47 +326,28 @@ function showFallback(textResults) {
   const waLink = `https://wa.me/34684217955?text=${encoded}`;
   const mailLink = `mailto:matteo@tweetybeauty.com?subject=UB%20Assessment%20Results&body=${encoded}`;
   el.innerHTML = `
-    <div class="card" style="background:#fff3e0;border-color:#ff9800">
-      <p style="margin-bottom:12px"><strong>Auto-send didn't work.</strong> Please send your results manually:</p>
+    <div class="card" style="background:#fff3e0;border-color:#ff9800;margin-top:16px">
+      <p style="margin-bottom:12px"><strong>Submission encountered an issue.</strong> Please send manually:</p>
       <a href="${waLink}" target="_blank" style="display:inline-block;background:#25D366;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;margin:4px">Send via WhatsApp</a>
       <a href="${mailLink}" style="display:inline-block;background:#2979ff;color:#fff;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:600;margin:4px">Send via Email</a>
     </div>`;
 }
 
-function showResults(name, natural, adapted, eu, pattern, naturalWords, adaptedWords, resultData) {
+function showThankYou(name) {
   document.getElementById('generateSection').classList.add('hidden');
   document.getElementById('introSection').classList.add('hidden');
-
-  let html = '<div id="sendStatus"><p style="color:#888;font-size:0.9rem">Sending results...</p></div>';
-  html += `<div class="pattern-box"><div class="pattern-name">${pattern.name}</div><div style="margin-top:4px;font-size:0.95rem;color:#444">${pattern.desc}</div></div>`;
-  html += `<div class="eu-box"><strong>EU (Energy Units):</strong> ${eu.toFixed(1)} &mdash; ${getEUInterpretation(eu)}</div>`;
-  html += '<div class="chart-container">';
-  html += drawChart(natural, 'Natural Profile', '#2979ff');
-  html += drawChart(adapted, 'Adapted Profile', '#43a047');
-  html += '</div>';
-
-  html += '<h2>Scores Detail</h2>';
-  html += '<table><thead><tr><th>Trait</th><th>Natural</th><th>Adapted</th><th>Gap</th><th>Interpretation</th></tr></thead><tbody>';
-  TRAITS.forEach(t => {
-    const gap = Math.abs(natural[t]-adapted[t]).toFixed(1);
-    const interp = getGapInterpretation(natural[t],adapted[t]);
-    const cls = interp==='Aligned'?'fit-good':interp==='Mild stretch'?'fit-warn':'fit-bad';
-    html += `<tr><td><strong>${TRAIT_LABELS[t]} (${t})</strong></td><td>${natural[t].toFixed(1)}</td><td>${adapted[t].toFixed(1)}</td><td>${gap}</td><td class="${cls}">${interp}</td></tr>`;
-  });
-  html += '</tbody></table>';
-
-  html += '<h2>Words Selected</h2>';
-  html += `<p><strong>Natural:</strong> ${naturalWords.join(', ')}</p>`;
-  html += `<p style="margin-top:6px"><strong>Adapted:</strong> ${adaptedWords.join(', ')}</p>`;
-
-  html += `<div style="margin-top:32px;padding:20px;background:#f5f5f5;border-radius:8px;text-align:center">
-    <p style="color:#888;font-size:0.9rem">Thank you for completing the assessment!</p>
-  </div>`;
+  document.getElementById('phaseSection').classList.add('hidden');
 
   const section = document.getElementById('resultsSection');
-  section.innerHTML = html;
+  section.innerHTML = `
+    <div class="sent-confirmation">
+      <h2>Thank you, ${name}!</h2>
+      <p>Your behavioral assessment has been submitted.</p>
+      <p style="margin-top:12px;color:#888;font-size:0.9rem">Your responses will be reviewed by your manager as part of our team development process.</p>
+      <div id="sendStatus"></div>
+    </div>`;
   section.classList.remove('hidden');
-  window.scrollTo({top:section.offsetTop,behavior:'smooth'});
+  window.scrollTo({top:0,behavior:'smooth'});
 }
 
 renderGrid();
